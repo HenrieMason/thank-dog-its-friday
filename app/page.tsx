@@ -145,29 +145,30 @@ export default function Home() {
         </section>
 
         {/* Pet Gallery */}
-        <section className="mt-6 rounded-[2rem] border border-white/20 bg-white/15 p-5 text-white shadow-sm sm:p-8">
+        <section
+          id="pet-gallery"
+          className="mt-6 rounded-[2rem] border border-white/20 bg-white/15 p-5 text-white shadow-sm sm:p-8"
+        >
+          <h2 className="mb-5 text-center text-2xl font-black">
+            Pet Gallery
+          </h2>
+
+          <div className="grid grid-cols-3 gap-3">
+            {gallery.slice(0, 3).map(photo => (
+              <img
+                key={photo.src}
+                src={photo.src}
+                alt={photo.alt}
+                className="aspect-square w-full rounded-xl object-cover"
+              />
+            ))}
+          </div>
+
           <Link
             href="/pet-gallery"
-            className="block w-full rounded-2xl border-2 border-white/20 bg-white/15 p-5 transition hover:border-white/60 hover:bg-white/25"
+            className="mt-4 block w-full rounded-2xl border-2 border-white/20 bg-white/15 p-5 text-center font-bold transition hover:border-white/60 hover:bg-white/25"
           >
-            <h2 className="mb-4 text-xl font-black">
-              Pet Gallery
-            </h2>
-
-            <div className="grid grid-cols-3 gap-3">
-              {gallery.slice(0, 3).map(photo => (
-                <img
-                  key={photo.src}
-                  src={photo.src}
-                  alt={photo.alt}
-                  className="aspect-square w-full rounded-xl object-cover"
-                />
-              ))}
-            </div>
-
-            <p className="mt-4 font-bold">
-              View Pet Gallery →
-            </p>
+            View Pet Gallery →
           </Link>
         </section>
 

@@ -17,14 +17,14 @@ export default function PetGallery() {
 
         {/* Back Button */}
         <Link
-          href="/"
-          className="mb-6 inline-block rounded-xl border-2 border-white/20 bg-white/15 px-5 py-3 font-bold transition hover:border-white/60 hover:bg-white/25"
+          href="/#pet-gallery"
+          className="inline-block rounded-xl bg-white/15 px-4 py-3 font-bold"
         >
-          ← Back
+          ← Back to Home
         </Link>
 
         {/* Pet Gallery */}
-        <section className="rounded-[2rem] border border-white/20 bg-white/15 p-5 text-center shadow-sm sm:p-8">
+        <section className="mt-6 rounded-[2rem] border border-white/20 bg-white/15 p-5 text-center shadow-sm sm:p-8">
           <h1 className="mb-5 text-3xl font-black">
             Pet Gallery
           </h1>
