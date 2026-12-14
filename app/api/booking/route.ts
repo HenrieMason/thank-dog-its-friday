@@ -1,4 +1,3 @@
-
 import { NextRequest, NextResponse } from "next/server";
 
 export async function POST(request: NextRequest) {
@@ -8,6 +7,7 @@ export async function POST(request: NextRequest) {
 
     if (!scriptUrl || !secret) {
       console.error("Missing Google Script configuration");
+
       return NextResponse.json(
         { error: "Booking service is not configured." },
         { status: 500 }
@@ -16,6 +16,17 @@ export async function POST(request: NextRequest) {
 
     const data = await request.json();
 
+    // Validate service
+    const service = data.service;
+
+    if (!["pet", "farm", "walk"].includes(service)) {
+      return NextResponse.json(
+        { error: "Please select a valid service." },
+        { status: 400 }
+      );
+    }
+
+    // Validate contact information
     if (
       !data.fullName?.trim() ||
       !data.email?.trim() ||
@@ -30,13 +41,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate pet details
     const count = Number(data.petCount);
     const pets = data.pets;
+    const maxPets = service === "farm" ? 10 : 5;
 
     if (
       !Number.isInteger(count) ||
       count < 1 ||
-      count > 5 ||
+      count > maxPets ||
       !Array.isArray(pets) ||
       pets.length !== count ||
       pets.some(
@@ -45,8 +58,10 @@ export async function POST(request: NextRequest) {
           !pet.breed?.trim() ||
           !["yes", "no"].includes(pet.allergies) ||
           !["yes", "no"].includes(pet.medications) ||
-          (pet.allergies === "yes" && !pet.allergyDetails?.trim()) ||
-          (pet.medications === "yes" && !pet.medicationDetails?.trim())
+          (pet.allergies === "yes" &&
+            !pet.allergyDetails?.trim()) ||
+          (pet.medications === "yes" &&
+            !pet.medicationDetails?.trim())
       )
     ) {
       return NextResponse.json(
@@ -55,18 +70,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { startDate, endDate, startPeriod, endPeriod } = data;
+    // Validate booking dates
+    const { startDate, endDate, startTime, endTime } = data;
 
     const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
     if (
       !datePattern.test(startDate || "") ||
-      !datePattern.test(endDate || "") ||
-      !["morning", "evening"].includes(startPeriod) ||
-      !["morning", "evening"].includes(endPeriod)
+      !datePattern.test(endDate || "")
     ) {
       return NextResponse.json(
-        { error: "Please select valid booking dates and times." },
+        { error: "Please select valid booking dates." },
         { status: 400 }
       );
     }
@@ -78,13 +92,12 @@ export async function POST(request: NextRequest) {
       !Number.isNaN(date.getTime()) &&
       date.toISOString().slice(0, 10) === value;
 
-    const today = new Date();
     const todayPacific = new Intl.DateTimeFormat("en-CA", {
       timeZone: "America/Los_Angeles",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
-    }).format(today);
+    }).format(new Date());
 
     if (
       !validDate(start, startDate) ||
@@ -98,34 +111,133 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const days = Math.round(
-      (end.getTime() - start.getTime()) / 86400000
-    );
+    // Calculate number of booking days
+    const dayCount =
+      Math.round(
+        (end.getTime() - start.getTime()) / 86400000
+      ) + 1;
 
-    const visits =
-      days * 2 +
-      (endPeriod === "evening" ? 1 : 0) -
-      (startPeriod === "evening" ? 1 : 0) +
-      1;
+    // Determine visits per day
+    const walkCount = Number(data.walkCount);
 
-    if (visits <= 0) {
+    if (
+      service === "walk" &&
+      (!Number.isInteger(walkCount) ||
+        walkCount < 1 ||
+        walkCount > 5)
+    ) {
       return NextResponse.json(
-        { error: "Your ending visit must be after your starting visit." },
+        { error: "Please select a valid number of walks." },
         { status: 400 }
       );
     }
 
-    const rate = 25 + (count - 1) * 5;
-    const total = rate * visits;
+    const visitsPerDay =
+      service === "pet"
+        ? 3
+        : service === "farm"
+          ? 2
+          : walkCount;
 
+    // Validate customizable visit times
+    const visitTimes = data.visitTimes;
+
+    const timePattern =
+      /^(?:[1-9]|1[0-2]):(?:00|15|30|45) (AM|PM)$/;
+
+    if (
+      !Array.isArray(visitTimes) ||
+      visitTimes.length !== visitsPerDay ||
+      visitTimes.some(
+        (time) =>
+          typeof time !== "string" ||
+          !timePattern.test(time)
+      ) ||
+      new Set(visitTimes).size !== visitsPerDay
+    ) {
+      return NextResponse.json(
+        { error: "Please select valid and unique visit times." },
+        { status: 400 }
+      );
+    }
+
+    // Convert times into minutes for chronological sorting
+    const timeToMinutes = (time: string) => {
+      const [clock, period] = time.split(" ");
+      const [hours, minutes] = clock.split(":").map(Number);
+
+      return (
+        (hours % 12) * 60 +
+        minutes +
+        (period === "PM" ? 720 : 0)
+      );
+    };
+
+    const sortedTimes = [...visitTimes].sort(
+      (a, b) => timeToMinutes(a) - timeToMinutes(b)
+    );
+
+    const firstVisit = sortedTimes.indexOf(startTime);
+    const lastVisit = sortedTimes.indexOf(endTime);
+
+    if (
+      firstVisit === -1 ||
+      lastVisit === -1 ||
+      (dayCount === 1 && firstVisit > lastVisit)
+    ) {
+      return NextResponse.json(
+        { error: "Please select valid starting and ending visits." },
+        { status: 400 }
+      );
+    }
+
+    // Calculate total visits
+    const totalVisits =
+      (dayCount - 1) * visitsPerDay +
+      lastVisit -
+      firstVisit +
+      1;
+
+    if (totalVisits < 1) {
+      return NextResponse.json(
+        { error: "Please select at least one visit." },
+        { status: 400 }
+      );
+    }
+
+    // Calculate service pricing
+    const additionalPets = Math.max(0, count - 1);
+
+    const rate =
+      service === "farm"
+        ? 90
+        : service === "pet"
+          ? 100 + additionalPets * 5
+          : 25 + additionalPets * 5;
+
+    const total =
+      service === "walk"
+        ? totalVisits * rate
+        : dayCount * rate;
+
+    // Prepare Google Sheets payload
     const payload = {
       ...data,
       petCount: count,
-      totalVisits: visits,
+      walkCount: service === "walk" ? walkCount : null,
+      visitTimes: sortedTimes,
+      startTime,
+      endTime,
+      startPeriod: startTime,
+      endPeriod: endTime,
+      dayCount,
+      totalVisits,
+      rate,
       total,
       secret,
     };
 
+    // Send booking to Google Apps Script
     const response = await fetch(scriptUrl, {
       method: "POST",
       headers: {
@@ -138,7 +250,9 @@ export async function POST(request: NextRequest) {
     });
 
     if (!response.ok) {
-      throw new Error(`Google Script returned ${response.status}`);
+      throw new Error(
+        `Google Script returned ${response.status}`
+      );
     }
 
     const result = await response.json();
