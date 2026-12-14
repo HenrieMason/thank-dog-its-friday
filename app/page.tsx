@@ -145,39 +145,30 @@ export default function Home() {
         </section>
 
         {/* Pet Gallery */}
-        <section className="mt-6 rounded-[2rem] border border-white/20 bg-white/15 p-5 text-center sm:p-8">
-          <h2 className="mb-5 text-2xl font-black">
-            Pet Gallery
-          </h2>
+        <section className="mt-6 rounded-[2rem] border border-white/20 bg-white/15 p-5 text-white shadow-sm sm:p-8">
+          <Link
+            href="/pet-gallery"
+            className="block w-full rounded-2xl border-2 border-white/20 bg-white/15 p-5 transition hover:border-white/60 hover:bg-white/25"
+          >
+            <h2 className="mb-4 text-xl font-black">
+              Pet Gallery
+            </h2>
 
-          <div className="grid grid-cols-3 gap-3">
-            {gallery.length ? (
-              gallery.map(photo => (
+            <div className="grid grid-cols-3 gap-3">
+              {gallery.slice(0, 3).map(photo => (
                 <img
                   key={photo.src}
                   src={photo.src}
                   alt={photo.alt}
                   className="aspect-square w-full rounded-xl object-cover"
                 />
-              ))
-            ) : (
-              Array.from({ length: 6 }, (_, i) => (
-                <div
-                  key={i}
-                  aria-hidden="true"
-                  className="grid aspect-square place-items-center rounded-xl bg-white/20 text-3xl"
-                >
-                  🐾
-                </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
 
-          {!gallery.length && (
-            <p className="mt-4 text-sm">
-              Pet photos coming soon!
+            <p className="mt-4 font-bold">
+              View Pet Gallery →
             </p>
-          )}
+          </Link>
         </section>
 
         {/* How It Works */}
